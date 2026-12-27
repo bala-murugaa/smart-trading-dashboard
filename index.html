@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f8a4b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>My Stocks: swing, long-term, watchlist</title>
+<style>
+:root{--bg:#f3f5f9;--card:#fff;--tx:#141a24;--mu:#667085;--bd:#e2e6ee;--ac:#0f8a4b;--acbg:#e4f5ec;--bad:#c9362c;--bbg:#fbe9e7;--wn:#9a5b05;--ybg:#fdf1dc;--blue:#2557d6;--bluebg:#e6edfd;--sh:0 1px 2px rgba(16,24,40,.06)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1117;--card:#171b24;--tx:#eceff4;--mu:#98a2b3;--bd:#262c39;--ac:#3ecf8e;--acbg:#12301f;--bad:#ff7b70;--bbg:#3a1c19;--wn:#f0b45a;--ybg:#3a2d12;--blue:#7ea2ff;--bluebg:#18264a;--sh:none}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;cursor:pointer}
+.mu{color:var(--mu);font-size:13px}
+/* layout */
+.side{position:fixed;z-index:20;display:flex;background:var(--card);border-top:1px solid var(--bd);left:0;right:0;bottom:0;padding-bottom:env(safe-area-inset-bottom,0px)}
+.side .logo{display:none}
+.side button{flex:1;min-width:0;background:none;border:0;color:var(--mu);padding:11px 2px 9px;font-size:11.5px;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:2px}
+.side button span.ic{font-size:20px;line-height:1}
+.side button.on{color:var(--ac);font-weight:700}
+.wrap{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+.top{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 8px;max-width:1200px;margin:0 auto}
+.top h1{font-size:21px;margin:0}
+.bell{position:relative;background:var(--card);border:1px solid var(--bd);border-radius:12px;width:44px;height:44px;font-size:20px}
+.bell b{position:absolute;top:-6px;right:-6px;background:var(--bad);color:#fff;border-radius:99px;font-size:11px;min-width:20px;height:20px;line-height:20px;text-align:center}
+main{max-width:1200px;margin:0 auto;padding:6px 14px}
+@media(min-width:900px){
+ .side{top:0;bottom:auto;right:auto;width:210px;height:100vh;flex-direction:column;border-top:0;border-right:1px solid var(--bd);padding:18px 12px}
+ .side .logo{display:block;font-weight:800;font-size:18px;padding:4px 10px 18px;color:var(--ac)}
+ .side button{flex:0;flex-direction:row;gap:10px;font-size:15px;padding:11px 12px;border-radius:10px;justify-content:flex-start}
+ .side button.on{background:var(--acbg)}
+ .wrap{margin-left:210px;padding-bottom:30px}
+}
+/* components */
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px;box-shadow:var(--sh)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr))}
+.tiles{display:grid;gap:12px;grid-template-columns:repeat(2,1fr);margin-bottom:14px}
+@media(min-width:700px){.tiles{grid-template-columns:repeat(5,1fr)}}
+.tile{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;box-shadow:var(--sh)}
+.tile b{display:block;font-size:24px;line-height:1.2}
+h2{font-size:17px;margin:20px 0 10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0}
+.tag{border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.g{background:var(--acbg);color:var(--ac)}.r{background:var(--bbg);color:var(--bad)}.y{background:var(--ybg);color:var(--wn)}.b{background:var(--bluebg);color:var(--blue)}.x{background:var(--bg);color:var(--mu)}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:8px 14px;min-height:40px}
+.btn[disabled]{opacity:.55;cursor:wait}
+.btn.s{background:transparent;color:var(--mu);border:1px solid var(--bd)}
+.al{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--bd);border-left-width:5px;border-radius:12px;padding:11px 12px;margin-bottom:9px;background:var(--card)}
+.al.buy{border-left-color:var(--ac)}.al.sell,.al.warn{border-left-color:var(--bad)}.al.info{border-left-color:var(--blue)}
+.al .dot{width:9px;height:9px;border-radius:50%;background:var(--bad);margin-top:7px;flex:none}
+.al.read .dot{visibility:hidden}.al.read{opacity:.75}
+.al b{display:block}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--bd);white-space:nowrap}th{color:var(--mu);font-weight:500}
+.big{font-size:22px;font-weight:700}
+.st{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+.st div{background:var(--bg);border-radius:10px;padding:8px 10px}.st span{display:block;color:var(--mu);font-size:12px}
+.zb{position:relative;height:8px;background:var(--bd);border-radius:6px;margin:16px 4px 4px}
+.zb .zone{position:absolute;top:0;height:8px;background:var(--ac);opacity:.6;border-radius:6px}
+.zb .t1{position:absolute;top:-3px;width:3px;height:14px;background:var(--blue);border-radius:2px}
+.zb .px{position:absolute;top:-4px;width:16px;height:16px;margin-left:-8px;background:var(--tx);border:3px solid var(--card);border-radius:50%}
+.zl{display:flex;justify-content:space-between;font-size:11px;color:var(--mu)}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600;font-size:14px}
+.n{border-radius:8px;padding:6px 10px;margin-top:6px;font-size:13px}.n.good{background:var(--acbg);color:var(--ac)}.n.bad{background:var(--bbg);color:var(--bad)}.n.neu{background:var(--bg);color:var(--mu)}
+/* 16px stops iPhone Safari from zooming the page when an input is tapped */
+input{background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:10px;font:inherit;font-size:16px;width:100%}
+label{font-size:12px;color:var(--mu);display:block;margin:10px 0 3px}
+.up{color:var(--ac)}.dn{color:var(--bad)}
+#toast{position:fixed;left:14px;right:14px;bottom:90px;max-width:520px;margin:0 auto;background:#1d2330;color:#fff;border-radius:12px;padding:12px 14px;display:none;z-index:50}
+.tr{display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd)}
+@media(min-width:900px){#toast{bottom:24px;left:224px}}
+/* My plan dashboard */
+.act{border-left:5px solid var(--bd)}
+.act.accumulate,.act.buy_small{border-left-color:var(--ac)}.act.buy_dip{border-left-color:var(--wn)}
+.act.book_profit{border-left-color:var(--blue)}.act.reduce,.act.exit{border-left-color:var(--bad)}
+.zones{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.zones div{border-radius:10px;padding:8px 10px}.zones span{display:block;font-size:12px;opacity:.85}
+.zones .buy{background:var(--acbg);color:var(--ac)}.zones .sell{background:var(--bbg);color:var(--bad)}
+.next{margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--bg);font-size:14px}
+.banner{display:flex;gap:10px;align-items:center;background:var(--bluebg);color:var(--blue);border-radius:14px;padding:12px 14px;margin-bottom:14px}
+/* phones: the 7-column "Best time to buy" table becomes one compact card per stock */
+@media(max-width:699px){
+ table.plan tr.hd{display:none}
+ table.plan tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--bd)}
+ table.plan td{border:0;padding:0;white-space:normal}
+ table.plan td[data-l]::before{content:attr(data-l);display:block;color:var(--mu);font-size:11px}
+ table.plan td.nm{grid-column:1/-1;font-size:15px}
+ table.plan td:last-child:empty{display:none}
+ .tr{grid-template-columns:1fr 1fr auto}.tr>div:nth-child(3){display:none}
+}
+</style>
+</head>
+<body>
+<nav class="side" id="nav">
+  <div class="logo">Top 10 Stocks</div>
+  <button data-tab="home" class="on"><span class="ic">🏠</span>Home</button>
+  <button data-tab="plan"><span class="ic">💼</span>Dashboard</button>
+  <button data-tab="list"><span class="ic">👀</span>Watchlist</button>
+  <button data-tab="ideas"><span class="ic">💡</span>Ideas</button>
+  <button data-tab="set"><span class="ic">⚙️</span>Settings</button>
+</nav>
+<div class="wrap">
+  <div class="top"><div class="grow"><h1>My Stocks</h1><div class="mu" id="upd">Loading...</div></div>
+    <button class="bell" id="bell" aria-label="Notifications">🔔<b id="badge" hidden>0</b></button></div>
+  <main>
+    <section id="p-home"></section>
+    <section id="p-plan" hidden></section>
+    <section id="p-list" hidden></section>
+    <section id="p-ideas" hidden></section>
+    <section id="p-set" hidden></section>
+  </main>
+</div>
+<div id="toast"></div>
+<script>
+let D=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const inr=n=>n==null?"-":"₹"+Number(n).toLocaleString("en-IN",{maximumFractionDigits:2});
+const num=n=>Number(n).toLocaleString("en-IN",{maximumFractionDigits:0});
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||"";localStorage.setItem(k,v);}catch(e){return "";}}
+function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",6000);}
+function guessRepo(){const h=location.hostname,p=location.pathname.split("/")[1];return h.indexOf(".github.io")>0&&p?h.split(".")[0]+"/"+p:"";}
+const repo=()=>ls("gh_repo")||guessRepo();
+const mineSet=()=>{const m={};D.stocks.forEach(s=>m[s.ticker]=1);return m;};
+const seen=()=>{try{return JSON.parse(ls("seen")||"[]");}catch(e){return [];}};
+
+/* ---------- alerts ---------- */
+function buildAlerts(){
+  const A=[],mine=mineSet();
+  D.stocks.forEach(s=>{
+    const l=s.levels,f=s.fundamental,strong=f&&f.verdict==="Strong",fv=f?f.verdict:"no data";
+    if(l&&l.signal==="Good entry zone")A.push({k:"buy",pri:strong?0:2,title:"Best time to buy: "+s.name,text:"Price "+inr(s.price)+" is inside the buy zone ₹"+num(l.entry_low)+"-"+num(l.entry_high)+". Fundamentals: "+fv+". Stop ₹"+num(l.stop)+", target ₹"+num(l.target1)+"."});
+    if(s.undervalued&&s.undervalued.length)A.push({k:strong?"buy":"info",pri:strong?0:3,title:"Undervalued: "+s.name,text:s.undervalued.join("; ")+". Fundamentals: "+fv+"."});
+    if(strong&&l&&l.signal==="Wait for pullback")A.push({k:"info",pri:4,title:"Future buy: "+s.name,text:"Strong fundamentals. Buy when the price falls to about ₹"+num(l.entry_high)+" (now "+inr(s.price)+")."});
+    if(l&&(l.signal==="Exit / take profit"||l.signal==="Stop-loss hit"))A.push({k:"sell",pri:1,title:(l.signal==="Stop-loss hit"?"Stop-loss hit: ":"Time to take profit: ")+s.name,text:l.reasons.join(" ")});
+    if(s.advice&&s.advice.code==="reduce")A.push({k:"warn",pri:2,title:"Reduce / don't add: "+s.name,text:s.advice.next});    (s.news||[]).forEach(n=>{if(n.tag==="BAD")A.push({k:"warn",pri:1,title:"Bad news: "+s.name,text:n.title});if(n.tag==="GOOD")A.push({k:"info",pri:4,title:"Good news: "+s.name,text:n.title});});
+  });
+  let later=0;
+  (D.opportunities||[]).forEach(o=>{
+    if(mine[o.ticker])return;
+    const str=o.fundamental==="Strong";
+    if(o.status==="buy_now")A.push({k:"buy",pri:0,add:o.ticker,title:"New idea: "+o.name,text:"Strong fundamentals ("+o.passed+"/"+o.total+" checks) and the price "+inr(o.price)+" is in the buy zone ₹"+num(o.buy_low)+"-"+num(o.buy_high)+". Target ₹"+num(o.target1)+"."});
+    else if(o.status==="undervalued")A.push({k:"info",pri:3,add:o.ticker,title:"Undervalued idea: "+o.name,text:o.undervalued.join("; ")+". Fundamentals: "+o.fundamental+"."});
+    else if(o.status==="buy_later"&&later++<3)A.push({k:"info",pri:5,add:o.ticker,title:"Future buy idea: "+o.name,text:"Strong fundamentals. Buy when the price falls to about ₹"+num(o.buy_high)+" (now "+inr(o.price)+")."});
+  });
+  // stocks that ENTERED a buy zone in today's session (swing or long-term)
+  (D.alerts||[]).forEach(z=>A.push({k:"buy",pri:-1,add:mine[z.ticker]?null:z.ticker,title:(z.type==="swing"?"⚡ Swing buy zone: ":"🌱 Long-term buy zone: ")+z.name+" ("+z.group+")",text:(z.type==="swing"?(z.setup||"")+". Entry ₹"+num(z.low)+"-"+num(z.high):"Entered buy zone ₹"+num(z.low)+"-"+num(z.high))+". Price "+inr(z.price)+", stop ₹"+num(z.stop)+", target ₹"+num(z.target)+(z.rr?", R:R "+z.rr.toFixed(1):"")+"."}));
+  // holdings that need action
+  (D.holdings||[]).forEach(h=>{const a=h.advice;if(!a)return;
+    if(a.code==="exit"||a.code==="book_profit")A.push({k:"sell",pri:0,title:(a.code==="exit"?"Sell / exit: ":"Book profit: ")+h.name+" (holding)",text:a.next});
+    else if(a.code==="reduce")A.push({k:"warn",pri:1,title:"Reduce: "+h.name+" (holding)",text:a.next});
+    else if(a.code==="accumulate"||a.code==="buy_small")A.push({k:"buy",pri:1,title:"Add more: "+h.name+" (holding)",text:a.next});
+  });
+  A.forEach(a=>a.id=a.k+"|"+a.title+"|"+D.updated);
+  return A.sort((a,b)=>a.pri-b.pri);
+}
+function alertHTML(a,sn){
+  const read=sn.indexOf(a.id)>=0;
+  return '<div class="al '+a.k+(read?" read":"")+'"><span class="dot"></span><div class="grow"><b>'+esc(a.title)+'</b><div class="mu" style="color:inherit">'+esc(a.text)+'</div></div>'+(a.add?'<button class="btn" data-act="add" data-t="'+esc(a.add)+'">Add</button>':"")+'</div>';
+}
+
+/* ---------- best time to buy plan ---------- */
+function plan(){
+  const rows=[],mine=mineSet();
+  D.stocks.forEach(s=>{const l=s.levels;if(!l)return;rows.push({name:s.name,t:s.ticker,own:1,fund:s.fundamental?s.fundamental.verdict:"No data",price:s.price,sig:l.signal,hi:l.entry_high,lo:l.entry_low,t1:l.target1,und:(s.undervalued||[]).length>0});});
+  (D.opportunities||[]).forEach(o=>{if(mine[o.ticker])return;rows.push({name:o.name,t:o.ticker,own:0,fund:o.fundamental,price:o.price,sig:o.signal,hi:o.buy_high,lo:o.buy_low,t1:o.target1,und:o.undervalued.length>0});});
+  const rank=r=>r.fund==="Strong"&&r.sig==="Good entry zone"?0:r.und&&r.fund!=="Weak"?1:r.fund==="Strong"?2:3;
+  return rows.sort((a,b)=>rank(a)-rank(b)).slice(0,16);
+}
+function when(r){
+  if(r.sig==="Good entry zone")return '<span class="tag g">Now, in buy zone</span>';
+  if(r.sig==="Wait for pullback")return '<span class="tag y">When price ≤ ₹'+num(r.hi)+'</span>';
+  if(r.sig==="Avoid for now")return '<span class="tag r">After downtrend ends</span>';
+  return '<span class="tag r">Not now</span>';
+}
+const fchip=v=>'<span class="tag '+(v==="Strong"?"g":v==="Average"?"y":"x")+'">'+esc(v)+'</span>';
+
+/* ---------- cards ---------- */
+function table(rows,head){return '<div class="tw"><table><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</table></div>';}
+function sigTag(l){if(!l)return "";const c={"Good entry zone":"g","Exit / take profit":"r","Stop-loss hit":"r","Avoid for now":"r"}[l.signal]||"y";return '<span class="tag '+c+'">'+esc(l.signal)+'</span>';}
+function spark(a){if(!a||a.length<2)return "";const mn=Math.min.apply(0,a),mx=Math.max.apply(0,a),sp=(mx-mn)||1;const pts=a.map((v,i)=>(i/(a.length-1)*100).toFixed(1)+","+(30-(v-mn)/sp*28).toFixed(1)).join(" ");return '<svg viewBox="0 0 100 32" preserveAspectRatio="none" style="width:100%;height:44px;margin-top:8px"><polyline points="'+pts+'" fill="none" stroke="'+(a[a.length-1]>=a[0]?"var(--ac)":"var(--bad)")+'" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>';}
+function zbar(l){const mn=l.stop,mx=l.target2,sp=mx-mn;if(!(sp>0))return "";const p=x=>Math.max(0,Math.min(100,(x-mn)/sp*100));return '<div class="zb"><i class="zone" style="left:'+p(l.entry_low)+'%;width:'+Math.max(2,p(l.entry_high)-p(l.entry_low))+'%"></i><i class="t1" style="left:'+p(l.target1)+'%"></i><b class="px" style="left:'+p(l.price)+'%"></b></div><div class="zl"><span>Stop ₹'+num(l.stop)+'</span><span>Green = buy zone</span><span>Target ₹'+num(l.target2)+'</span></div>';}
+function trendDetail(r){
+  const a=r.analysis,o=a.outlook,cls=o.score>=70?"g":o.score>=50?"y":"r";
+  const hd=t=>'<b style="display:block;margin-top:10px">'+t+'</b>';
+  let h='<details style="margin:2px 0 8px"><summary>'+fchip(a.fundamental||"No data")+' <span class="tag '+cls+'">'+esc(o.label)+' · '+o.score+'/100</span></summary><div style="margin-top:8px">'+o.why.map(w=>'<div>'+esc(w[0])+' '+esc(w[1])+'</div>').join("")+'</div>';
+  h+=hd("Latest news")+((a.news||[]).length?a.news.map(n=>'<div class="n '+(n.tag==="GOOD"?"good":n.tag==="BAD"?"bad":"neu")+'">'+esc(n.tag)+': '+esc(n.title)+'</div>').join(""):'<div class="mu">No fresh headlines.</div>');
+  h+=hd("Before you buy: automatic checks")+(a.checks||[]).map(c=>'<div>'+esc(c[0])+' '+esc(c[1])+'</div>').join("");
+  h+=hd("Before you buy: do these yourself")+(D.manual_checklist||[]).map(x=>'<div>☐ '+esc(x)+'</div>').join("");
+  if(a.fund_rows)h+=hd("Fundamental analysis")+table(a.fund_rows,["Metric","Value","Check"]);
+  if(a.tech_rows)h+=hd("Technical analysis")+table(a.tech_rows,["Indicator","Value","Signal"]);
+  return h+'</details>';
+}
+function card(s){
+  const l=s.levels,f=s.fundamental,t=s.technical;
+  let h='<div class="card"><div class="row"><div class="grow"><b style="font-size:17px">'+esc(s.name)+'</b><div class="mu">'+esc(s.ticker)+'</div></div><div style="text-align:right"><div class="big">'+inr(s.price)+'</div>'+sigTag(l)+'</div></div>';
+  h+='<div class="row" style="margin-top:8px">'+(f?'<span class="mu">Fundamentals</span>'+fchip(f.verdict):'')+(t?'<span class="mu">Technical</span><span class="tag '+(t.verdict==="Bullish"?"g":t.verdict==="Bearish"?"r":"x")+'">'+esc(t.verdict)+'</span>':'')+'</div>';
+  h+=spark(s.spark);
+  h+=stratBox(s.longterm,s.swing);
+  if(s.error)h+='<div class="n bad">Data error: '+esc(s.error)+'</div>';
+  if(s.undervalued&&s.undervalued.length)h+='<div class="n good">Undervalued: '+s.undervalued.map(esc).join("; ")+'</div>';
+  if(l){
+    h+=zbar(l)+'<div class="mu" style="margin-top:8px">'+esc(l.reasons.join(" "))+'</div>';
+    h+='<div class="st"><div><span>Buy zone</span><b>₹'+num(l.entry_low)+'-'+num(l.entry_high)+'</b></div><div><span>Stop-loss</span><b>₹'+num(l.stop)+'</b></div><div><span>Target 1</span><b>₹'+num(l.target1)+'</b></div><div><span>Risk / reward</span><b>'+(l.rr?l.rr.toFixed(1):"n/a")+'</b></div></div>';
+    const b=D.budget,px=l.price;
+    h+='<div class="mu" style="margin-top:8px">'+(Math.floor(b.max/px)>=1?'Your ₹'+num(b.min)+'-'+num(b.max)+' budget buys about '+Math.floor(b.min/px)+'-'+Math.floor(b.max/px)+' shares.':'One share costs more than your monthly budget.')+'</div>';
+  }
+  if(f)h+='<details><summary>Fundamental analysis ('+f.passed+'/'+f.total+' OK)</summary>'+table(f.rows,["Metric","Value","Check"])+'</details>';
+  if(t)h+='<details><summary>Technical analysis</summary>'+table(t.rows,["Indicator","Value","Signal"])+'</details>';
+  (s.news||[]).forEach(n=>{h+='<div class="n '+(n.tag==="GOOD"?"good":n.tag==="BAD"?"bad":"neu")+'">'+esc(n.tag)+': '+esc(n.title)+'</div>';});
+  return h+'<div class="row" style="margin-top:12px"><button class="btn s" data-act="remove" data-t="'+esc(s.ticker)+'">Remove from list</button></div></div>';
+}
+
+/* ---------- swing / long-term boxes, market card, holdings ---------- */
+const scoreTag=s=>'<span class="tag '+(s>=70?"g":s>=50?"y":"x")+'">'+s+'/100</span>';
+function stratBox(lt,sw){
+  let h='<div class="zones">';
+  h+='<div class="buy" style="background:var(--bg);color:var(--tx)"><span>🌱 Long-term (3-5 years)</span>'+(lt?'<b>'+esc(lt.label)+'</b> '+scoreTag(lt.score)+(lt.entry_low!=null?'<div class="mu">Zone ₹'+num(lt.entry_low)+'-'+num(lt.entry_high)+(lt.in_zone?' · <b class="up">in zone</b>':'')+'</div>':''):'<b>n/a</b>')+'</div>';
+  h+='<div class="buy" style="background:var(--bg);color:var(--tx)"><span>⚡ Swing (hold 3-9 months)</span>'+(sw?'<b>'+esc(sw.signal)+'</b>'+(sw.setup?' '+scoreTag(sw.score)+'<div class="mu">'+esc(sw.setup)+'. Buy ₹'+num(sw.entry_low)+'-'+num(sw.entry_high)+', stop ₹'+num(sw.stop)+', T1 ₹'+num(sw.target1)+(sw.size&&sw.size.qty?', '+sw.size.qty+' shares':'')+(sw.hold_days?', hold ~'+Math.round(sw.hold_days/21)+' months':'')+'</div>':''):'<b>n/a</b>')+'</div>';
+  return h+'</div>';
+}
+function swingStats(s){
+  if(!s)return "";
+  return '<div class="st"><div><span>1 month</span><b class="'+pcls(s.ret_1m)+'">'+pct(s.ret_1m)+'</b></div><div><span>2 months</span><b class="'+pcls(s.ret_2m)+'">'+pct(s.ret_2m)+'</b></div>'+
+    '<div><span>Trend (per week)</span><b class="'+pcls(s.slope_wk)+'">'+pct(s.slope_wk)+'</b></div><div><span>2-month range</span><b>₹'+num(s.low_2m)+'-'+num(s.high_2m)+'</b></div>'+
+    '<div><span>Price in range</span><b>'+Math.round(s.range_pos*100)+'%</b></div><div><span>Up days</span><b>'+s.up_days+' / '+s.days+'</b></div></div>';
+}
+function swingCard(r){
+  const mine=mineSet(),z=r.size;
+  let h='<div class="card act '+(r.in_zone?"accumulate":"buy_dip")+'"><div class="row"><div class="grow"><b style="font-size:17px">'+esc(r.name)+'</b><div class="mu">'+esc(r.ticker)+' · fundamentals '+esc(r.fundamental)+'</div></div><div style="text-align:right"><div class="big">'+inr(r.price)+'</div>'+scoreTag(r.score)+'</div></div>';
+  h+='<div class="row" style="margin-top:8px"><span class="tag '+(r.in_zone?"g":"y")+'">'+esc(r.signal)+'</span><span class="mu">'+esc(r.setup)+'</span></div>';
+  h+=swingStats(r.stats);
+  h+='<div class="next"><b>When to buy:</b> '+esc(r.buy_when||"")+'</div>';
+  h+='<div class="zones"><div class="buy"><span>Buy zone</span><b>₹'+num(r.entry_low)+'-'+num(r.entry_high)+'</b></div><div class="sell"><span>Stop-loss · targets</span><b>₹'+num(r.stop)+' · ₹'+num(r.target1)+' / '+num(r.target2)+'</b></div></div>';
+  if(z)h+='<div class="next"><b>How much:</b> '+(z.qty?z.qty+' shares ≈ '+inr(z.amount)+' ('+z.pct_of_capital.toFixed(0)+'% of your ₹'+num(z.capital)+' swing capital). Risk if stopped: '+inr(z.max_loss)+' ('+z.risk_pct+'%). Profit at T1: '+inr(z.profit_t1)+', at T2: '+inr(z.profit_t2)+'.':esc(z.note))+'</div>';
+  h+='<div class="next"><b>Hold:</b> about '+Math.round(r.hold_days/21)+' months (plan 3-9 months); sell if target 1 is not reached within 9 months.</div>';
+  h+='<details><summary>When to sell</summary>'+(r.sell_rules||[]).map(x=>'<div>• '+esc(x)+'</div>').join("")+'</details>';
+  h+='<details><summary>Why (1-2 month analysis)</summary>'+(r.rr?'<div>• Reward/risk '+r.rr.toFixed(1)+'</div>':'')+(r.why||[]).map(x=>'<div>• '+esc(x)+'</div>').join("")+'</details>';
+  return h+'<div class="row" style="margin-top:10px">'+(mine[r.ticker]?'<span class="mu">In your watchlist</span>':'<button class="btn" data-act="add" data-t="'+esc(r.ticker)+'">Add to watchlist</button>')+'</div></div>';
+}
+function longCard(r){
+  const mine=mineSet();
+  return '<div class="card act '+(r.in_zone?"accumulate":r.score>=55?"buy_dip":"hold")+'"><div class="row"><div class="grow"><b style="font-size:17px">'+esc(r.name)+'</b><div class="mu">'+esc(r.ticker)+'</div></div><div style="text-align:right"><div class="big">'+inr(r.price)+'</div>'+scoreTag(r.score)+'</div></div>'+
+    '<div class="row" style="margin-top:8px"><span class="tag '+(r.score>=70?"g":r.score>=55?"y":"x")+'">'+esc(r.label)+'</span>'+fchip(r.fundamental)+'</div>'+
+    (r.entry_low!=null?'<div class="zones"><div class="buy"><span>Buying zone'+(r.in_zone?' (now)':'')+'</span><b>₹'+num(r.entry_low)+'-'+num(r.entry_high)+'</b></div><div class="sell"><span>Thesis break · trim above</span><b>₹'+num(r.stop)+' · ₹'+num(r.target1)+'</b></div></div>':'')+(r.rules?'<details><summary>3-5 year plan</summary>'+r.rules.map(x=>'<div>• '+esc(x)+'</div>').join('')+'</details>':'')+
+    '<details><summary>Why</summary>'+(r.why||[]).map(x=>'<div>• '+esc(x)+'</div>').join("")+'</details>'+
+    '<div class="row" style="margin-top:10px">'+(mine[r.ticker]?'<span class="mu">In your watchlist</span>':'<button class="btn" data-act="add" data-t="'+esc(r.ticker)+'">Add to watchlist</button>')+'</div></div>';
+}
+function marketCard(){
+  const m=D.market;if(!m)return "";
+  const open=m.status==="open";
+  const nm=xs=>(xs||[]).map(x=>esc(x.name)+' <span class="'+pcls(x.ret)+'">'+pct(x.ret)+'</span>').join(", ")||"-";
+  let h='<div class="card" style="margin-bottom:14px"><div class="row"><b class="grow" style="font-size:16px">'+(open?'📊 Market today':'🏖 Market closed today'+(m.reason?': '+esc(m.reason):''))+'</b><span class="mu">Last session '+esc(m.last_session||"")+'</span></div>';
+  h+='<div class="st">'+(m.indices||[]).map(i=>'<div><span>'+esc(i.name)+' '+num(i.close)+'</span><b class="'+pcls(i.day)+'">Day '+pct(i.day)+'</b> <b class="'+pcls(i.week)+'" style="font-size:13px">Week '+pct(i.week)+'</b></div>').join("")+'</div>';
+  const bd=m.breadth_day||{},bw=m.breadth_week||{};
+  h+='<div class="mu" style="margin-top:8px">Nifty 50 stocks up/down: <b class="up">'+(bd.up||0)+'</b>/<b class="dn">'+(bd.down||0)+'</b> today · <b class="up">'+(bw.up||0)+'</b>/<b class="dn">'+(bw.down||0)+'</b> this week</div>';
+  h+='<div style="margin-top:6px;font-size:13px">Day gainers: '+nm(m.gainers_day)+'<br>Day losers: '+nm(m.losers_day)+'</div>';
+  if(!open)h+='<div style="margin-top:8px;font-size:13px"><b>This week ('+esc(m.week_period||"")+')</b><br>Gainers: '+nm(m.gainers_week)+'<br>Losers: '+nm(m.losers_week)+'</div>';
+  return h+'</div>';
+}
+function holdingCard(p){
+  const sw=p.type==="swing",other=sw?"long":"swing";
+  const ask=p.type_set?'':'<div class="banner" style="margin:10px 0 0;flex-wrap:wrap"><div class="grow"><b>Is this a swing or a long-term holding?</b><div style="font-size:13px">The analysis changes with your answer.</div></div><button class="btn" data-act="htype" data-t="'+esc(p.ticker)+'" data-v="swing">Swing (3-9 months)</button><button class="btn" data-act="htype" data-t="'+esc(p.ticker)+'" data-v="long">Long-term (3-5 years)</button></div>';
+  if(p.error||!p.advice)return '<div class="card"><b>'+esc(p.name)+'</b><div class="n bad">No data'+(p.error?': '+esc(p.error):'')+'</div>'+ask+'<div class="row" style="margin-top:10px"><button class="btn s" data-act="hremove" data-t="'+esc(p.ticker)+'">Remove holding</button></div></div>';
+  const a=p.advice;
+  let h='<div class="card act '+esc(a.code)+'"><div class="row"><div class="grow"><b style="font-size:17px">'+esc(p.name)+'</b> <span class="tag '+(sw?"y":"b")+'">'+(sw?"⚡ Swing 3-9 months":"🌱 Long-term 3-5 years")+'</span><div class="mu">'+esc(p.ticker)+' · '+esc(p.qty)+' shares @ '+inr(p.avg_price)+(p.days_held!=null?' · held '+(p.days_held/30.4).toFixed(1)+' months':'')+'</div></div><div style="text-align:right"><div class="big">'+inr(p.price)+'</div><span class="'+pcls(p.day_ret)+'">Day '+pct(p.day_ret)+'</span></div></div>';
+  h+=ask;
+  h+='<div class="st"><div><span>Value</span><b>'+inr(p.value)+'</b></div><div><span>P&amp;L</span><b class="'+pcls(p.pnl)+'">'+inr(p.pnl)+' ('+pct(p.pnl_pct)+')</b></div></div>';
+  h+='<div class="row" style="margin-top:8px">'+actTag(a)+fchip(p.fundamental)+'</div>';
+  if(a.buy_low!=null||a.stop!=null)h+='<div class="zones"><div class="buy"><span>Buy more zone</span><b>'+(a.buy_low!=null?'₹'+num(a.buy_low)+'-'+num(a.buy_high):'-')+'</b></div><div class="sell"><span>Selling zone</span><b>'+esc(sellZone(a))+'</b></div></div>';
+  h+='<div class="next"><b>Next step:</b> '+esc(a.next)+'</div>';
+  (p.notes||[]).forEach(n=>{h+='<div class="n bad">'+esc(n)+'</div>';});
+  if(sw&&p.swing)h+='<details><summary>Swing plan (3-9 months)</summary>'+swingStats(p.swing.stats)+(p.swing.sell_rules||[]).map(x=>'<div>• '+esc(x)+'</div>').join("")+'</details>';
+  if(!sw&&p.longterm)h+='<details><summary>Long-term plan (3-5 years) · score '+p.longterm.score+'/100</summary>'+(p.longterm.rules||[]).map(x=>'<div>• '+esc(x)+'</div>').join("")+(p.longterm.why||[]).map(x=>'<div class="mu">• '+esc(x)+'</div>').join("")+'</details>';
+  h+='<details><summary>Why</summary>'+(a.why||[]).map(x=>'<div>• '+esc(x)+'</div>').join("")+'</details>';
+  (p.week_news||[]).filter(n=>n.tag!=="NEWS").slice(0,2).forEach(n=>{h+='<div class="n '+(n.tag==="GOOD"?"good":"bad")+'">'+esc(n.tag)+': '+esc(n.title)+'</div>';});
+  return h+'<div class="row" style="margin-top:12px"><button class="btn s" data-act="htype" data-t="'+esc(p.ticker)+'" data-v="'+other+'">Change to '+(sw?"long-term":"swing")+'</button><button class="btn s" data-act="hremove" data-t="'+esc(p.ticker)+'">Remove holding</button></div></div>';
+}
+function holdingsSection(){
+  const H=D.holdings||[],T=D.holdings_total;
+  let h='<h2 style="margin-top:6px">My holdings</h2>';
+  if(T)h+='<div class="tiles">'+tile("Invested",inr(T.invested),"",1)+tile("Current value",inr(T.value),"",1)+tile("Total P&amp;L",inr(T.pnl)+' <span style="font-size:13px">'+pct(T.pnl_pct)+'</span>',pcls(T.pnl),1)+tile("Today",inr(T.day_pnl),pcls(T.day_pnl),1)+tile("Stocks",T.count,"",1)+'</div>';
+  if(!H.length)h+='<div class="card mu">Add the stocks you already own below. Choose Swing (3-9 months) or Long-term (3-5 years) for each; the analysis follows your choice.</div>';
+  [["swing","⚡ Swing holdings (hold 3-9 months)","Timed on the last 1-2 months: stop under the 2-month low, sell half at target 1, time stop at 9 months."],["long","🌱 Long-term holdings (3-5 years)","Short dips are ignored. Sell only on a broken long-term trend with a weak business; trim when far above the 200-day average."]].forEach(g=>{
+    const xs=H.filter(p=>(p.type||"long")===g[0]);if(!xs.length)return;
+    const t=T&&T[g[0]];
+    h+='<h2>'+g[1]+'</h2><div class="mu" style="margin:-4px 0 10px">'+g[2]+(t?' Value '+inr(t.value)+', P&amp;L '+inr(t.pnl)+' ('+pct(t.pnl_pct)+').':'')+'</div><div class="grid">'+xs.map(holdingCard).join("")+'</div>';
+  });
+  h+='<div class="card" style="margin-top:14px"><b>Add a holding</b><div class="grid" style="gap:0 14px"><div><label>Ticker (NSE ends .NS, BSE .BO)</label><input id="h-t" placeholder="TATAPOWER.NS" autocapitalize="characters"></div><div><label>Quantity</label><input id="h-q" type="number" inputmode="decimal" min="0"></div><div><label>Average buy price (₹)</label><input id="h-p" type="number" inputmode="decimal" min="0"></div>'+
+    '<div><label>Swing or long-term?</label><select id="h-type" style="background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:10px;font-size:16px;width:100%"><option value="">Choose...</option><option value="swing">Swing: hold 3-9 months</option><option value="long">Long-term: hold 3-5 years</option></select></div>'+
+    '<div><label>Buy date (optional, for the 9-month swing limit)</label><input id="h-d" type="date"></div></div><div class="row" style="margin-top:12px"><button class="btn" data-act="hadd">Save holding</button><span class="mu">Same ticker again updates it.</span></div></div>';
+  return h;
+}
+
+/* ---------- My plan dashboard (what to do next + weekly review) ---------- */
+const pct=x=>x==null?"n/a":(x>=0?"+":"")+(x*100).toFixed(1)+"%";
+const pcls=x=>x==null?"":x>=0?"up":"dn";
+const ACT_TAG={accumulate:"g",buy_small:"g",buy_dip:"y",hold:"x",book_profit:"b",reduce:"r",exit:"r"};
+const actTag=a=>'<span class="tag '+(ACT_TAG[a.code]||"x")+'">'+esc(a.action)+'</span>';
+const tile=(l,v,c,small)=>'<div class="tile"><span class="mu">'+l+'</span><b class="'+(c||"")+'"'+(small?' style="font-size:17px;padding-top:5px"':'')+'>'+v+'</b></div>';
+function sellZone(a){
+  if(a.sell_text&&a.code!=="exit")return a.sell_text;
+  if(a.stop==null)return "n/a";
+  if(a.code==="exit")return "Sell now (closed below ₹"+num(a.stop)+")";
+  return "Stop ₹"+num(a.stop)+" · Profit ₹"+num(a.target1)+"-"+num(a.target2);
+}
+function planCard(p){
+  const a=p.advice,w=p.week||{};
+  let h='<div class="card act '+esc(a.code)+'"><div class="row"><div class="grow"><b style="font-size:17px">'+esc(p.name)+'</b><div class="mu">'+esc(p.ticker)+'</div></div><div style="text-align:right"><div class="big">'+inr(p.price)+'</div><span class="'+pcls(w.ret)+'">Week '+pct(w.ret)+'</span></div></div>';
+  h+='<div class="row" style="margin-top:8px">'+actTag(a)+fchip(p.fundamental)+'</div>';
+  if(a.buy_low!=null)h+='<div class="zones"><div class="buy"><span>Buying zone</span><b>₹'+num(a.buy_low)+'-'+num(a.buy_high)+'</b></div><div class="sell"><span>Selling zone</span><b>'+esc(sellZone(a))+'</b></div></div>';
+  h+='<div class="next"><b>Next step:</b> '+esc(a.next)+'</div>';
+  h+='<details><summary>Why</summary>'+(a.why||[]).map(x=>'<div>• '+esc(x)+'</div>').join("")+(w.low!=null?'<div class="mu" style="margin-top:6px">This week: low ₹'+num(w.low)+', high ₹'+num(w.high)+', '+w.up_days+' of 5 days up'+(w.vol_ratio?', volume '+w.vol_ratio.toFixed(1)+'x normal':'')+'.</div>':'')+'</details>';
+  (p.week_news||[]).filter(n=>n.tag!=="NEWS").slice(0,2).forEach(n=>{h+='<div class="n '+(n.tag==="GOOD"?"good":"bad")+'">'+esc(n.tag)+': '+esc(n.title)+'</div>';});
+  return h+'</div>';
+}
+function planPage(){
+  const W=D.weekly,pre=holdingsSection();
+  if(!W||!(W.plan||[]).length)return pre+'<div class="card mu" style="margin-top:14px">No plan yet. It appears after the next data refresh'+(LOCAL?' (Settings > Refresh data now).':' (run the GitHub workflow once).')+'</div>';
+  const c=W.counts||{},n=k=>c[k]||0;
+  let h=pre+'<h2>Watchlist + holdings: what to do next</h2><div class="tiles">'+tile("Accumulate now",n("accumulate")+n("buy_small"),"up")+tile("Buy on dips",n("buy_dip"))+tile("Hold",n("hold"))+tile("Sell / reduce / book profit",n("exit")+n("reduce")+n("book_profit"),"dn")+tile("Week: yours / Nifty",pct(W.avg_ret)+" / "+(W.index?pct(W.index.ret):"n/a"),"",1)+'</div>';
+  h+='<div class="mu" style="margin:4px 0 10px">Most urgent first: sell signals, then stocks to accumulate, then the rest.</div><div class="grid">'+W.plan.map(planCard).join("")+'</div>';
+  const B=W.budget||{rows:[]};
+  h+='<h2>Accumulate this month (₹'+num(D.budget.min)+'-'+num(D.budget.max)+')</h2><div class="card">'+(B.rows.length?'<div class="tw"><table><tr><th>Stock</th><th>Amount</th><th>Price</th><th>Shares</th></tr>'+B.rows.map(r=>'<tr><td><b>'+esc(r.name)+'</b>'+(r.note?'<div class="mu">'+esc(r.note)+'</div>':'')+'</td><td>₹'+num(r.amount)+'</td><td>'+inr(r.price)+'</td><td>'+r.shares+'</td></tr>').join("")+'</table></div>':'')+'<div class="mu" style="margin-top:8px">'+esc(B.note||"")+'</div></div>';
+  h+='<h2 id="weekly">Weekly review '+esc(W.period||"")+'</h2><div class="card">';
+  h+='<div class="row">'+(W.index?'<span>Nifty 50 <b class="'+pcls(W.index.ret)+'">'+pct(W.index.ret)+'</b></span>':'')+(W.avg_ret!=null?'<span>· Your stocks <b class="'+pcls(W.avg_ret)+'">'+pct(W.avg_ret)+'</b></span>':'')+(W.best&&W.worst&&W.best[0]!==W.worst[0]?'<span>· Best <b>'+esc(W.best[0])+'</b> <span class="up">'+pct(W.best[1])+'</span></span><span>· Worst <b>'+esc(W.worst[0])+'</b> <span class="'+pcls(W.worst[1])+'">'+pct(W.worst[1])+'</span></span>':'')+'</div>';
+  h+='<div class="tw" style="margin-top:10px"><table><tr><th>Stock</th><th>Week</th><th>Week range</th><th>Up days</th><th>Volume</th><th>Action</th></tr>'+W.plan.map(p=>{const w=p.week||{};return '<tr><td><b>'+esc(p.name)+'</b></td><td class="'+pcls(w.ret)+'">'+pct(w.ret)+'</td><td>'+(w.low!=null?'₹'+num(w.low)+'-'+num(w.high):'-')+'</td><td>'+(w.up_days!=null?w.up_days+'/5':'-')+'</td><td>'+(w.vol_ratio?w.vol_ratio.toFixed(1)+'x':'-')+'</td><td>'+actTag(p.advice)+'</td></tr>';}).join("")+'</table></div>';
+  h+='<div class="mu" style="margin-top:8px">Buying zone = pullback to the 50-day average (or support in a downtrend). Selling zone = stop-loss below, profit targets above. Rules of thumb, not financial advice.</div></div>';
+  return h;
+}
+function planBanner(){
+  const W=D.weekly;if(!W||!(W.plan||[]).length)return "";
+  const c=W.counts||{},buy=(c.accumulate||0)+(c.buy_small||0),sell=(c.exit||0)+(c.reduce||0)+(c.book_profit||0);
+  const t=D.weekend?'<b>Weekly review is ready ('+esc(W.period)+')</b><div>Your stocks '+pct(W.avg_ret)+(W.index?' vs Nifty '+pct(W.index.ret):'')+' this week. '+buy+' to accumulate, '+sell+' to sell or trim.</div>':'<b>My plan</b><div>'+buy+' to accumulate now, '+(c.buy_dip||0)+' to buy on dips, '+sell+' to sell or trim.</div>';
+  return '<div class="banner"><span style="font-size:22px">'+(D.weekend?"📅":"📋")+'</span><div class="grow">'+t+'</div><button class="btn" data-act="goplan">Open</button></div>';
+}
+
+/* ---------- pages ---------- */
+function render(){
+  $("upd").textContent=D.updated?"Updated "+D.updated:"No data yet";
+  const A=buildAlerts(),sn=seen(),unread=A.filter(a=>sn.indexOf(a.id)<0).length;
+  $("badge").hidden=!unread;$("badge").textContent=unread;
+  const buyNow=D.stocks.filter(s=>s.levels&&s.levels.signal==="Good entry zone").length+(D.opportunities||[]).filter(o=>o.status==="buy_now"&&!mineSet()[o.ticker]).length;
+  const und=D.stocks.filter(s=>s.undervalued&&s.undervalued.length).length+(D.opportunities||[]).filter(o=>o.status==="undervalued"&&!mineSet()[o.ticker]).length;
+  const strong=D.stocks.filter(s=>s.fundamental&&s.fundamental.verdict==="Strong").length;
+  $("p-plan").innerHTML=planPage();
+  let h=marketCard()+planBanner()+'<div class="tiles"><div class="tile"><span class="mu">Unread alerts</span><b>'+unread+'</b></div><div class="tile"><span class="mu">Buy now</span><b class="up">'+buyNow+'</b></div><div class="tile"><span class="mu">Undervalued</span><b>'+und+'</b></div><div class="tile"><span class="mu">Strong fundamentals</span><b>'+strong+' / '+D.stocks.length+'</b></div><div class="tile"><span class="mu">Monthly budget</span><b style="font-size:17px;padding-top:5px">₹'+num(D.budget.min)+'-'+num(D.budget.max)+'</b></div></div>';
+  h+='<div class="row"><h2 class="grow" id="alerts" style="margin:6px 0">Notifications</h2><button class="btn s" data-act="readall">Mark all read</button></div><div style="margin-top:8px">'+(A.length?A.map(a=>alertHTML(a,sn)).join(""):'<div class="card mu">No alerts right now. The app checks again every weekday at 4 PM IST.</div>')+'</div>';
+  const P=plan();
+  h+='<h2>Best time to buy</h2><div class="card"><div class="tw"><table class="plan"><tr class="hd"><th>Stock</th><th>Fundamentals</th><th>Price</th><th>Buy when</th><th>Buy zone</th><th>Target</th><th></th></tr>'+
+    (P.length?P.map(r=>'<tr><td class="nm"><b>'+esc(r.name)+'</b>'+(r.und?' <span class="tag b">Undervalued</span>':'')+'</td><td data-l="Fundamentals">'+fchip(r.fund)+'</td><td data-l="Price">'+inr(r.price)+'</td><td data-l="Buy when">'+when(r)+'</td><td data-l="Buy zone">₹'+num(r.lo)+'-'+num(r.hi)+'</td><td data-l="Target">₹'+num(r.t1)+'</td><td>'+(r.own?'':'<button class="btn" data-act="add" data-t="'+esc(r.t)+'">Add</button>')+'</td></tr>').join(""):'<tr><td colspan="7" class="mu">No data yet.</td></tr>')+
+    '</table></div><div class="mu" style="margin-top:8px">"Best time" means the price level where the setup is favourable. Buying once at the first good entry each month keeps charges low.</div></div>';
+  $("p-home").innerHTML=h;
+
+  $("p-list").innerHTML='<div class="mu" style="margin:4px 0 10px">Your top 10 to watch ('+D.stocks.length+'/10). Each shows the long-term and swing view, buy zone, stop-loss and targets. Stocks you already own go in Dashboard.</div>'+(D.stocks.length?'<div class="grid">'+D.stocks.map(card).join("")+'</div>':'<div class="card mu">Your list is empty. Add stocks from the Ideas tab.</div>');
+
+  const mine=mineSet(),O=D.opportunities||[];
+  const SW=D.swing||[],LT=D.longterm||[];
+  let i='<div class="row" style="margin:4px 0 6px"><a class="tag g" href="#i-swing">⚡ Swing</a><a class="tag b" href="#i-long">🌱 Long-term</a><a class="tag y" href="#i-trend">🔥 Trending</a><a class="tag x" href="#i-und">Undervalued</a></div>';
+  i+='<h2 id="i-swing">⚡ Swing trading picks (hold 3-9 months)</h2><div class="mu" style="margin:-4px 0 10px">Uptrend + pullback to the rising 20 EMA, or a breakout above the 20-day high on 1.5x volume. Buy only inside the entry zone; exit below the stop.</div>';
+  i+=SW.length?'<div class="grid">'+SW.map(swingCard).join("")+'</div>':'<div class="card mu">No clean swing setups today.</div>';
+  i+='<h2 id="i-long">🌱 Long-term picks (3-5 years)</h2><div class="mu" style="margin:-4px 0 10px">Strong or average fundamentals (ROE, debt, margins, growth, valuation), long-term uptrend, and price near the 50-day pullback zone. Accumulate in parts inside the buying zone.</div>';
+  i+=LT.length?'<div class="grid">'+LT.map(longCard).join("")+'</div>':'<div class="card mu">No long-term picks yet.</div>';
+  i+='<h2 id="i-und">Undervalued and strong fundamentals</h2>';
+  i+=O.length?'<div class="grid">'+O.map(o=>'<div class="card"><div class="row"><div class="grow"><b style="font-size:17px">'+esc(o.name)+'</b><div class="mu">'+esc(o.ticker)+'</div></div><div class="big">'+inr(o.price)+'</div></div><div class="row" style="margin-top:8px">'+fchip(o.fundamental)+'<span class="mu">'+o.passed+'/'+o.total+' checks</span>'+(o.undervalued.length?'<span class="tag b">Undervalued</span>':'')+'</div><div style="margin-top:10px">'+when({sig:o.signal,hi:o.buy_high})+'</div><div class="st"><div><span>Buy zone</span><b>₹'+num(o.buy_low)+'-'+num(o.buy_high)+'</b></div><div><span>Target 1</span><b>₹'+num(o.target1)+' (+'+o.upside.toFixed(0)+'%)</b></div></div>'+(o.undervalued.length?'<div class="n good">'+o.undervalued.map(esc).join("; ")+'</div>':'')+'<div class="row" style="margin-top:12px">'+(mine[o.ticker]?'<span class="mu">In your list</span>':'<button class="btn" data-act="add" data-t="'+esc(o.ticker)+'">Add to Top 10</button>')+'</div></div>').join("")+'</div>':'<div class="card mu">No ideas right now.</div>';
+  i+='<h2 id="i-trend">🔥 Trending today</h2><div class="card"><div class="mu">Sorted by outlook score for the future. Tap a stock for fundamentals, latest news and a pre-buy checklist. Momentum alone is not a buy signal.</div>';
+  (D.trending||[]).forEach(r=>{
+    i+='<div class="tr"><div><b>'+esc(String(r.Ticker).replace(".NS",""))+'</b><div class="mu">'+inr(r.Price)+'</div></div><div class="'+(r["5d %"]>=0?"up":"dn")+'">5d '+r["5d %"]+'%<div class="mu">vol '+r["Volume x"]+'x</div></div><div class="mu">RSI '+r.RSI+'<br>'+esc(r.Technical)+'</div>'+(mine[r.Ticker]?'<span class="mu">In list</span>':'<button class="btn" data-act="add" data-t="'+esc(r.Ticker)+'">Add</button>')+'</div>';
+    if(r.analysis)i+=trendDetail(r);
+  });
+  if(!(D.trending||[]).length)i+='<div class="mu">No trending data yet.</div>';
+  $("p-ideas").innerHTML=i+'</div>';
+  settings();
+}
+function settings(){
+  const notif=("Notification" in window)?Notification.permission:"unsupported";
+  const localCard=LOCAL?'<div class="card"><b>Running from your computer</b><div class="mu">Add, Remove and budget changes go straight to config.json on the computer running serve.py. No GitHub token needed. '+(LOCAL.building?'Data is refreshing now...':LOCAL.error?'Last refresh failed: '+esc(LOCAL.error):'')+'</div><div class="row" style="margin-top:12px"><button class="btn" data-act="refresh">Refresh data now</button></div></div>':'';
+  $("p-set").innerHTML='<div class="grid">'+localCard+'<div class="card"><b>Connect to GitHub</b><div class="mu">'+(LOCAL?'Only needed for the GitHub Pages version of the app.':'Needed to add or remove stocks from the app.')+' The token stays in this browser only.</div><label>Repository (owner/name)</label><input id="s-repo" value="'+esc(repo())+'" placeholder="yourname/stock-alerts"><label>Access token</label><input id="s-tok" type="password" value="'+esc(ls("gh_token"))+'" placeholder="github_pat_..."><div class="row" style="margin-top:12px"><button class="btn" data-act="saveconn">Save</button></div></div>'+
+  '<div class="card"><b>Monthly budget (₹)</b><label>Minimum</label><input id="s-min" type="number" value="'+D.budget.min+'"><label>Maximum</label><input id="s-max" type="number" value="'+D.budget.max+'"><div class="row" style="margin-top:12px"><button class="btn" data-act="savebudget">Save budget</button></div></div>'+
+  (()=>{const S=D.swing_settings||{capital:50000,risk_pct:1,max_pos_pct:25};return '<div class="card"><b>Swing trading: how much to buy</b><div class="mu">Shares per trade = (capital × risk %) ÷ (buy price − stop-loss), capped at the max % in one stock.</div><label>Swing capital (₹)</label><input id="s-cap" type="number" inputmode="decimal" value="'+S.capital+'"><label>Risk per trade (% of capital, 0.5-2 is usual)</label><input id="s-risk" type="number" step="0.1" inputmode="decimal" value="'+S.risk_pct+'"><label>Max in one stock (% of capital)</label><input id="s-maxp" type="number" inputmode="decimal" value="'+S.max_pos_pct+'"><div class="row" style="margin-top:12px"><button class="btn" data-act="saveswing">Save</button></div></div>';})()+
+  '<div class="card"><b>Popup notifications</b><div class="mu">Shows a popup when you open the app and a new buy alert has arrived. Status: '+esc(notif)+'. For alerts when the app is closed, the Telegram message still works.</div><div class="row" style="margin-top:12px"><button class="btn" data-act="notif">Enable popups</button></div></div>'+
+  '<div class="card mu">Not financial advice. Signals come from simple rules on past prices and can be wrong. Data refreshes every weekday at 4 PM IST and when you change your list.</div></div>';
+}
+function popups(A){
+  if(!("Notification" in window)||Notification.permission!=="granted"||!navigator.serviceWorker)return;
+  const sn=seen(),fresh=A.filter(a=>a.k==="buy"&&sn.indexOf(a.id)<0).slice(0,3);
+  navigator.serviceWorker.ready.then(r=>fresh.forEach(a=>r.showNotification(a.title,{body:a.text,icon:"icon-192.png",tag:a.id})));
+}
+
+/* ---------- GitHub ---------- */
+function gh(path,o){o=o||{};return fetch("https://api.github.com/repos/"+repo()+path,{method:o.method||"GET",cache:"no-store",body:o.body,headers:{"Authorization":"Bearer "+ls("gh_token"),"Accept":"application/vnd.github+json","Content-Type":"application/json"}}).then(r=>{if(!r.ok)throw new Error("GitHub said "+r.status);return r.json();});}
+const getCfg=()=>gh("/contents/config.json").then(f=>({cfg:JSON.parse(decodeURIComponent(escape(atob(f.content.replace(/\n/g,""))))),sha:f.sha}));
+const putCfg=(c,msg)=>gh("/contents/config.json",{method:"PUT",body:JSON.stringify({message:msg,sha:c.sha,content:btoa(unescape(encodeURIComponent(JSON.stringify(c.cfg,null,2))))})});
+/* ---------- local server (serve.py) ---------- */
+let LOCAL=null;
+const srvStatus=()=>fetch("api/status",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>(j&&j.local)?j:null).catch(()=>null);
+function localEdit(body,retried){
+  return fetch("api/edit",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","X-Pin":ls("pin")},body:JSON.stringify(body)})
+    .then(r=>r.json().catch(()=>({})).then(j=>{
+      if(r.status===401&&!retried){const p=prompt("Enter the app PIN (set by STOCK_APP_PIN on the computer):");if(p==null)return;ls("pin",p.trim());return localEdit(body,true);}
+      toast(j.message||("Failed ("+r.status+")"));
+      if(j.ok)waitBuild();
+    })).catch(()=>toast("Could not reach the computer running serve.py."));
+}
+let waiting=false;
+function waitBuild(){
+  if(waiting)return;waiting=true;let n=0;
+  const tick=()=>srvStatus().then(s=>{
+    LOCAL=s||LOCAL;
+    if(s&&s.building&&n++<200){setTimeout(tick,4000);return;}
+    waiting=false;
+    loadData().then(()=>toast(s&&s.error?"Refresh failed: "+s.error:"Data updated.")).catch(()=>toast(s&&s.error?"Refresh failed: "+s.error:"No data yet. Check the serve.py window for errors."));
+  });
+  setTimeout(tick,2500);
+}
+const nameFor=t=>{const o=[].concat(D.opportunities||[],D.swing||[],D.longterm||[]).find(x=>x.ticker===t);if(o)return o.name;const r=(D.trending||[]).find(x=>x.Ticker===t);return (r&&r.analysis&&r.analysis.name)||t.split(".")[0];};
+
+function edit(fn,msg,done){
+  if(!ls("gh_token")||!repo()){toast("Open Settings and connect GitHub first.");show("set");return;}
+  getCfg().then(c=>{const r=fn(c.cfg);if(r){toast(r);return;}return putCfg(c,msg).then(()=>toast(done+" Data refreshes in about 2 minutes; then reload the page."));}).catch(e=>toast("Failed: "+e.message+". Check your token and repository."));
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-act]");
+  if(b){
+    const a=b.getAttribute("data-act"),t=b.getAttribute("data-t");
+    if(a==="add"){const nm=nameFor(t);if(LOCAL)localEdit({action:"add",ticker:t,name:nm});else edit(cfg=>{if(cfg.stocks.some(s=>s.ticker===t))return "Already in your list.";if(cfg.stocks.length>=10)return "Your list is full (10). Remove one first.";cfg.stocks.push({name:nm,ticker:t,fair_pe:null});},"Add "+t,"Added "+t+".");}
+    if(a==="remove"&&confirm("Remove "+t+"?")){if(LOCAL)localEdit({action:"remove",ticker:t});else edit(cfg=>{cfg.stocks=cfg.stocks.filter(s=>s.ticker!==t);},"Remove "+t,"Removed "+t+".");}
+    if(a==="saveconn"){ls("gh_repo",$("s-repo").value.trim());ls("gh_token",$("s-tok").value.trim());toast("Saved in this browser.");}
+    if(a==="savebudget"){const mn=parseInt($("s-min").value)||6000,mx=Math.max(parseInt($("s-max").value)||10000,mn);if(LOCAL)localEdit({action:"budget",min:mn,max:mx});else edit(cfg=>{cfg.monthly_min=mn;cfg.monthly_max=mx;},"Update budget","Budget saved.");}
+    if(a==="refresh"&&LOCAL)localEdit({action:"refresh"});
+    if(a==="goplan")show("plan");
+    if(a==="saveswing"){
+      const cap=parseFloat($("s-cap").value),rk=parseFloat($("s-risk").value),mp=parseFloat($("s-maxp").value);
+      if(!(cap>0)||!(rk>0&&rk<=10)||!(mp>0&&mp<=100)){toast("Capital must be above 0, risk 0.1-10%, max per stock 1-100%.");return;}
+      if(LOCAL)localEdit({action:"swing",capital:cap,risk_pct:rk,max_pos_pct:mp});
+      else edit(cfg=>{cfg.swing_capital=cap;cfg.swing_risk_pct=rk;cfg.swing_max_position_pct=mp;},"Update swing sizing","Swing settings saved.");
+    }
+    if(a==="hadd"){
+      const tk=$("h-t").value.trim().toUpperCase(),q=parseFloat($("h-q").value),pr=parseFloat($("h-p").value),ty=$("h-type").value,bd=$("h-d").value||null;
+      if(!/^[A-Z0-9&^.\-]{1,25}$/.test(tk)||!(q>0)||!(pr>0)){toast("Enter a ticker (e.g. TCS.NS), quantity and average buy price.");return;}
+      if(ty!=="swing"&&ty!=="long"){toast("Choose Swing (3-9 months) or Long-term (3-5 years).");return;}
+      const nm=nameFor(tk);
+      if(LOCAL)localEdit({action:"hold_add",ticker:tk,name:nm,qty:q,avg_price:pr,type:ty,buy_date:bd});
+      else edit(cfg=>{cfg.holdings=cfg.holdings||[];const ex=cfg.holdings.find(h=>h.ticker===tk);if(ex){ex.qty=q;ex.avg_price=pr;ex.type=ty;if(bd)ex.buy_date=bd;}else cfg.holdings.push({name:nm,ticker:tk,qty:q,avg_price:pr,type:ty,buy_date:bd});},"Holding "+tk,"Saved holding "+tk+".");
+    }
+    if(a==="htype"){
+      const v=b.getAttribute("data-v");if(v!=="swing"&&v!=="long")return;
+      if(LOCAL)localEdit({action:"hold_type",ticker:t,type:v});
+      else edit(cfg=>{const ex=(cfg.holdings||[]).find(h=>h.ticker===t);if(!ex)return "Not in your holdings.";ex.type=v;},"Holding type "+t,"Saved: "+t+" is now "+(v==="swing"?"swing (3-9 months)":"long-term (3-5 years)")+".");
+    }
+    if(a==="hremove"&&confirm("Remove holding "+t+"?")){if(LOCAL)localEdit({action:"hold_remove",ticker:t});else edit(cfg=>{cfg.holdings=(cfg.holdings||[]).filter(h=>h.ticker!==t);},"Remove holding "+t,"Removed holding "+t+".");}
+    if(a==="readall"){ls("seen",JSON.stringify(buildAlerts().map(x=>x.id).concat(seen()).slice(0,300)));render();}
+    if(a==="notif"&&"Notification" in window)Notification.requestPermission().then(()=>{settings();popups(buildAlerts());});
+    return;
+  }
+  const n=e.target.closest("#nav button");if(n)show(n.getAttribute("data-tab"));
+  if(e.target.closest("#bell")){show("home");const el=$("alerts");if(el)el.scrollIntoView();}
+});
+function show(tab){
+  ["home","plan","list","ideas","set"].forEach(k=>$("p-"+k).hidden=(k!==tab));
+  document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x.getAttribute("data-tab")===tab));
+  window.scrollTo(0,0);
+}
+function loadData(){return fetch("data.json?"+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(j=>{D=j;D.budget=D.budget||{min:6000,max:10000};D.stocks=D.stocks||[];render();return j;});}
+srvStatus().then(s=>{LOCAL=s;return loadData();}).then(()=>popups(buildAlerts())).catch(()=>{
+  D={budget:{min:6000,max:10000},stocks:[],opportunities:[],trending:[],updated:""};render();
+  if(LOCAL){toast("Building data on your computer, this takes a few minutes the first time...");waitBuild();}
+  else toast(location.protocol==="file:"?"Open the app through serve.py (python serve.py), not by double-clicking index.html.":"No data yet. Run the GitHub workflow once (Actions tab).");
+});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
